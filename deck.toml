@@ -1,0 +1,18 @@
+[package]
+name = "@skiffyard/gpiosysfs"
+version = "0.1.0"
+description = "Raspberry Pi GPIO over the sysfs interface (/sys/class/gpio), a drop-in for the gpio module Jennifer 0.29.0 removed"
+license = "LGPL-3.0-only"
+authors = ["mplx <mplx@jennifer-lang.dev>"]
+# No capability: sysfs GPIO is plain files (fs, os.getEnv / setEnv).
+capabilities = []
+keywords = ["gpio", "sysfs", "raspberry-pi", "hardware", "embedded", "linux"]
+
+[package.urls]
+deck = "https://raw.githubusercontent.com/skiffyard/deck-gpiosysfs/main/deck.toml"
+homepage = "https://github.com/skiffyard/deck-gpiosysfs"
+manual = "https://skiffyard.github.io/deck-gpiosysfs/"
+
+[engines]
+jennifer = ">=0.28.0"
+jennifer-tiny = ">=0.28.0"
