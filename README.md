@@ -66,7 +66,7 @@ are unchanged.
 
 ## Requirements
 
-Jennifer 0.28.0 or newer, the default binary or `jennifer-tiny`. At run time a
+Jennifer 0.29.0 or newer, the default binary or `jennifer-tiny`. At run time a
 Linux host with sysfs GPIO (`/sys/class/gpio`); a user in the group that owns
 the pin files, or root. No capability.
 

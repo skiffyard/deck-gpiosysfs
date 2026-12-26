@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 /**
  * Raspberry Pi (and any Linux SBC) GPIO over sysfs. /sys/class/gpio is plain
@@ -128,6 +128,23 @@ func gpioRead(path as string) {
     }
 }
 
+# gpioList / gpioMkdir do the same for the directory calls.
+func gpioList(dir as string) {
+    try {
+        return fs.list($dir);
+    } catch (err) {
+        throw Error{kind: "gpio", message: "gpio: listing " + $dir + " failed: " + $err.message};
+    }
+}
+
+func gpioMkdir(path as string) {
+    try {
+        fs.mkdirAll($path);
+    } catch (err) {
+        throw Error{kind: "gpio", message: "gpio: no pin directory " + $path + ": " + $err.message};
+    }
+}
+
 # Chip is one /sys/class/gpio/gpiochipN entry: N is its base, the first global
 # number of its ngpio lines.
 def struct Chip {
@@ -155,7 +172,7 @@ func chipInt(path as string) {
 # chips lists the gpiochipN entries under the sysfs root.
 func chips(dir as string) {
     def found as list of Chip;
-    for (def name in fs.list($dir)) {
+    for (def name in gpioList($dir)) {
         if (strings.startsWith($name, "gpiochip")) {
             def cd as string init $dir + "/" + $name;
             $found[] = Chip{
@@ -268,7 +285,7 @@ func settle(path as string, data as string, attempts as int, what as string) {
  * makes pin numbers sysfs global numbers.
  * @param label {string} gpio.AUTO, gpio.GLOBAL, or a chip label such as "pinctrl-bcm2711"
  */
-export func useChip(label as string) {
+export func useChip(label as string) as null {
     os.setEnv(CHIP_ENV, $label);
 }
 
@@ -278,9 +295,11 @@ export func useChip(label as string) {
  * udev grants access to the new attribute files.
  * @param pin {int} the line offset on the selected chip (the BCM GPIO number on a Raspberry Pi)
  * @param direction {string} the pin direction, gpio.IN or gpio.OUT (the "in" / "out" strings)
- * @throws {Error} kind "gpio" on a negative pin, a direction other than gpio.IN / gpio.OUT, an absent sysfs GPIO tree, no or several matching chips, a pin past the chip's lines, or a write failure
+ * @throws {Error} kind "gpio" on a negative pin, a direction other than gpio.IN / gpio.OUT, an
+ *   absent sysfs GPIO tree, no or several matching chips, a pin past the chip's lines, or a write
+ *   failure
  */
-export func setup(pin as int, direction as string) {
+export func setup(pin as int, direction as string) as null {
     if (not ($direction == IN or $direction == OUT)) {
         throw Error{
             kind: "gpio",
@@ -301,7 +320,7 @@ export func setup(pin as int, direction as string) {
     }
     # The kernel creates gpioN on export; mkdirAll is a no-op when it already
     # exists (real sysfs) and creates it on a mock tree.
-    fs.mkdirAll($pd);
+    gpioMkdir($pd);
     def left as int init settle($pd + "/direction", $direction, SETTLE_ATTEMPTS, "direction");
     # "out" drives the line low; writing that 0 again waits until `value` is
     # writable too, so the first gpio.write does not hit the udev delay.
@@ -314,9 +333,10 @@ export func setup(pin as int, direction as string) {
  * Set an output pin's value (0 or 1).
  * @param pin {int} the line offset on the selected chip (the BCM GPIO number on a Raspberry Pi)
  * @param value {int} the value to write, 0 or 1
- * @throws {Error} kind "gpio" on a negative pin, a value other than 0 / 1, an absent sysfs GPIO tree, no or several matching chips, a pin past the chip's lines, or a write failure
+ * @throws {Error} kind "gpio" on a negative pin, a value other than 0 / 1, an absent sysfs GPIO
+ *   tree, no or several matching chips, a pin past the chip's lines, or a write failure
  */
-export func write(pin as int, value as int) {
+export func write(pin as int, value as int) as null {
     if (not ($value == 0 or $value == 1)) {
         throw Error{kind: "gpio", message: "gpio.write: value must be 0 or 1"};
     }
@@ -329,9 +349,10 @@ export func write(pin as int, value as int) {
  * Return a pin's current value (0 or 1).
  * @param pin {int} the line offset on the selected chip (the BCM GPIO number on a Raspberry Pi)
  * @return {int} the pin's current value, 0 or 1
- * @throws {Error} kind "gpio" on a negative pin, an absent sysfs GPIO tree, no or several matching chips, a pin past the chip's lines, a read failure, or a value file holding anything but 0 / 1
+ * @throws {Error} kind "gpio" on a negative pin, an absent sysfs GPIO tree, no or several matching
+ *   chips, a pin past the chip's lines, a read failure, or a value file holding anything but 0 / 1
  */
-export func read(pin as int) {
+export func read(pin as int) as int {
     def dir as string init base();
     requireBase($dir);
     def path as string init pinDir($dir, globalNumber($dir, $pin)) + "/value";
@@ -348,9 +369,10 @@ export func read(pin as int) {
 /**
  * Unexport a pin.
  * @param pin {int} the line offset on the selected chip (the BCM GPIO number on a Raspberry Pi)
- * @throws {Error} kind "gpio" on a negative pin, an absent sysfs GPIO tree, no or several matching chips, a pin past the chip's lines, or a write failure
+ * @throws {Error} kind "gpio" on a negative pin, an absent sysfs GPIO tree, no or several matching
+ *   chips, a pin past the chip's lines, or a write failure
  */
-export func release(pin as int) {
+export func release(pin as int) as null {
     checkPin($pin);
     def dir as string init base();
     requireBase($dir);
