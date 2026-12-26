@@ -1,10 +1,7 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # gpiosysfs cheatsheet
 
 Every export of `@skiffyard/gpiosysfs`. The pin numbering and the sysfs root
-are in [the introduction](index.md).
+are on [Pin numbers](pins.md).
 
 ```jennifer
 import "@skiffyard/gpiosysfs/" as gpiosysfs;

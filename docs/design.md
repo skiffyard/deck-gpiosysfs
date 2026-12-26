@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Design
 
 ## Scope
@@ -32,8 +29,8 @@ does. For those, the `gpio` library on `/dev/gpiochipN` is the interface.
 
 ## Errors
 
-`Error{kind: "gpio"}` for everything, with the messages listed in the
-introduction. A failed `fs` read or write is rewrapped into that kind, so a
+`Error{kind: "gpio"}` for everything, with the messages listed on
+[Errors](errors.md). A failed `fs` read or write is rewrapped into that kind, so a
 caller catching `"gpio"` sees hardware failures too. No generic kind
 (`"limit"`, `"timeout"`) applies: the deck has no cap and no deadline other
 than the udev wait, which reports as `"gpio"` like the module did.
@@ -63,5 +60,7 @@ unchanged; it has not been run on hardware since it moved.
 
 ## Dependencies on the interpreter
 
-Floor 0.28.0, the last release that bundled the module, for both binaries.
+Floor 0.29.0 for both binaries, for the declared return types of the exported
+functions (`func f(...) as T`); the module itself needs nothing past 0.28.0,
+the last release that bundled it.
 Only `fs`, `os`, `convert`, `strings` and `time` are used.
