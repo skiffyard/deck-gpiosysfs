@@ -1,6 +1,6 @@
 [package]
 name = "@skiffyard/gpiosysfs"
-version = "0.2.0"
+version = "0.2.1"
 description = "Raspberry Pi GPIO over the sysfs interface (/sys/class/gpio), a drop-in for the gpio module Jennifer 0.29.0 removed"
 license = "LGPL-3.0-only"
 authors = ["mplx <mplx@jennifer-lang.dev>"]
