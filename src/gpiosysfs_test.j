@@ -277,3 +277,69 @@ func testFilesystemFailuresAreGpioErrors() {
     fs.symlink("nowhere/missing", mockBase() + "/gpio529");
     testing.assertThrows("setupSeventeen", "gpio");
 }
+
+# A setup that fails after its own export gives the pin back; one that finds the
+# pin exported leaves it.
+func testAFailedSetupUnexports() {
+    reset();
+    def dir as string init mockBase();
+    # the export happens, then the pin directory cannot be made
+    fs.symlink("nowhere/missing", $dir + "/gpio529");
+    testing.assertThrows("setupSeventeen", "gpio");
+    testing.assertEqual(exported(), "529");
+    testing.assertEqual(fs.readString($dir + "/unexport"), "529");
+    # undoing that fails too: still the error of setup
+    reset();
+    fs.symlink("nowhere/missing", $dir + "/gpio529");
+    fs.mkdirAll($dir + "/unexport");
+    def message as string init "";
+    try {
+        setupSeventeen();
+    } catch (e) {
+        $message = $e.message;
+    }
+    testing.assertContains($message, "no pin directory");
+    # exported before the call
+    reset();
+    fs.mkdirAll($dir + "/gpio529/direction");
+    testing.assertThrows("setupSeventeen", "gpio");
+    testing.assertFalse(fs.exists($dir + "/export"));
+    testing.assertFalse(fs.exists($dir + "/unexport"));
+}
+
+func readSeventeen() {
+    return read(17);
+}
+
+func testAttributesAreReadAsTheKernelWritesThem() {
+    reset();
+    setup(17, IN);
+    def dir as string init mockBase();
+    for (def good in ["0\n", "1\n", "0", "1"]) {
+        fs.writeString($dir + "/gpio529/value", $good);
+        testing.assertEqual(convert.toString(read(17)), $good[0..1]);
+    }
+    for (def bad in [" 1\n", "1\n\n", "1 \n", "\t1", "01\n", "", "\n", "2\n"]) {
+        fs.writeString($dir + "/gpio529/value", $bad);
+        testing.assertThrows("readSeventeen", "gpio");
+    }
+    fs.writeString($dir + "/gpio529/value", "1\n");
+    for (def bad in [
+        "+512\n",
+        "0512\n",
+        " 512\n",
+        "512\n\n",
+        "-512\n",
+        "0x200\n",
+        "5_12\n",
+        "",
+        "9223372036854775800\n"
+    ]) {
+        fs.writeString($dir + "/gpiochip512/base", $bad);
+        testing.assertThrows("readSeventeen", "gpio");
+    }
+    fs.writeString($dir + "/gpiochip512/base", "512");
+    testing.assertEqual(read(17), 1);
+    fs.writeString($dir + "/gpiochip512/ngpio", "058\n");
+    testing.assertThrows("readSeventeen", "gpio");
+}

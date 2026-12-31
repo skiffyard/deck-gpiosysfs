@@ -35,6 +35,6 @@ os.setEnv("JENNIFER_GPIO_BASE", "/tmp/mock-gpio");
 Right after `export`, udev takes a moment to give a non-root user write
 access to the new `direction` and `value` files. `setup` retries those writes
 for about 1 s in total (for an output it writes the initial `0` to `value`, so
-the first `write` does not race udev), then throws. A `setup` of a pin already
+the first `write` does not race udev), then unexports the pin and throws. A `setup` of a pin already
 exported skips the export (the kernel answers it with `EBUSY`) and sets the
-direction again.
+direction again; if that fails, the pin stays exported.

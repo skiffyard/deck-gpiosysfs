@@ -10,7 +10,7 @@ Every error is `Error{kind: "gpio"}`, the kind of the bundled module:
 | Direction other than `IN` / `OUT` | `gpio.setup: direction must be` |
 | Value other than `0` / `1` | `gpio.write: value must be 0 or 1` |
 | udev never granted access | `gpio.setup: could not set` |
-| A chip's `base` or `ngpio` not a number, or negative | `gpio: <path> is not a number` / `is negative` |
+| A chip's `base` or `ngpio` not a plain decimal of at most nine digits, or negative | `gpio: <path> is not a number` / `is negative` |
 | A `value` file holding anything but `0` / `1` | `gpio.read: pin` |
 | A failed read or write of a sysfs file | `gpio: read from` / `gpio: write to` |
 | The sysfs root cannot be listed | `gpio: listing` |

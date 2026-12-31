@@ -30,6 +30,7 @@
 use fs;
 use os;
 use convert;
+use regex;
 use strings;
 use time;
 
@@ -154,19 +155,18 @@ def struct Chip {
     ngpio as int
 };
 
-# chipInt reads a non-negative decimal attribute (base, ngpio) of a chip.
+# chipInt reads a non-negative decimal attribute (base, ngpio) of a chip, as
+# the kernel writes it: digits without leading zeros and one newline. Nine
+# digits hold every global number and keep base + pin in range.
 func chipInt(path as string) {
-    def raw as string init strings.trim(gpioRead($path));
-    def n as int init -1;
-    try {
-        $n = convert.toInt($raw);
-    } catch (err) {
-        throw Error{kind: "gpio", message: "gpio: " + $path + " is not a number: '" + $raw + "'"};
-    }
-    if ($n < 0) {
+    def raw as string init strings.trimSuffix(gpioRead($path), "\n");
+    if (regex.matches('^-[1-9][0-9]*$', $raw)) {
         throw Error{kind: "gpio", message: "gpio: " + $path + " is negative: '" + $raw + "'"};
     }
-    return $n;
+    if (not regex.matches('^(0|[1-9][0-9]{0,8})$', $raw)) {
+        throw Error{kind: "gpio", message: "gpio: " + $path + " is not a number: '" + $raw + "'"};
+    }
+    return convert.toInt($raw);
 }
 
 # chips lists the gpiochipN entries under the sysfs root.
@@ -277,6 +277,19 @@ func settle(path as string, data as string, attempts as int, what as string) {
     }
 }
 
+# undoExport unexports a pin that a failing setup exported itself. Its own
+# failure is dropped: the caller gets the error that made setup fail.
+func undoExport(dir as string, global as int, exported as bool) {
+    if (not $exported) {
+        return;
+    }
+    try {
+        fs.writeString($dir + "/unexport", convert.toString($global));
+    } catch (err) {
+        return;
+    }
+}
+
 /**
  * Select the chip whose lines the pin numbers name, for this process (it sets
  * the JENNIFER_GPIO_CHIP_LABEL environment variable, which can also be set
@@ -292,7 +305,8 @@ export func useChip(label as string) as null {
 /**
  * Export a pin and set its direction (gpio.IN or gpio.OUT). An output starts
  * low. Right after the export, writes are retried for about 1 s in total while
- * udev grants access to the new attribute files.
+ * udev grants access to the new attribute files. A setup that fails after its
+ * export unexports the pin again; a pin exported before the call stays so.
  * @param pin {int} the line offset on the selected chip (the BCM GPIO number on a Raspberry Pi)
  * @param direction {string} the pin direction, gpio.IN or gpio.OUT (the "in" / "out" strings)
  * @throws {Error} kind "gpio" on a negative pin, a direction other than gpio.IN / gpio.OUT, an
@@ -315,9 +329,11 @@ export func setup(pin as int, direction as string) as null {
     # Export only when the pin is not already exported: writing `export` for an
     # already-exported pin fails with EBUSY on real sysfs, so a second setup
     # (a re-run after a crash, or reconfiguring the direction) would throw.
-    if (not fs.exists($pd)) {
+    def fresh as bool init not fs.exists($pd);
+    if ($fresh) {
         gpioWrite($dir + "/export", convert.toString($global));
     }
+    errdefer undoExport($dir, $global, $fresh);
     # The kernel creates gpioN on export; mkdirAll is a no-op when it already
     # exists (real sysfs) and creates it on a mock tree.
     gpioMkdir($pd);
@@ -356,7 +372,7 @@ export func read(pin as int) as int {
     def dir as string init base();
     requireBase($dir);
     def path as string init pinDir($dir, globalNumber($dir, $pin)) + "/value";
-    def raw as string init strings.trim(gpioRead($path));
+    def raw as string init strings.trimSuffix(gpioRead($path), "\n");
     if ($raw != "0" and $raw != "1") {
         throw Error{
             kind: "gpio",

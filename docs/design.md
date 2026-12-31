@@ -24,6 +24,9 @@ does. For those, the `gpio` library on `/dev/gpiochipN` is the interface.
   several matches throw with the chips present, rather than taking chip 0.
 - **Export once.** A pin already exported is not exported again (`EBUSY` on
   real sysfs), so a second `setup` after a crash or to change direction works.
+- **A failed setup gives the pin back.** When a step after its own export
+  fails, `setup` writes `unexport` (best effort) and throws the first error.
+  A pin exported before the call stays exported.
 - **A bounded wait for udev.** About 1 s of retries (50 x 20 ms) shared by
   the direction and value writes of one `setup`.
 
@@ -40,17 +43,18 @@ than the udev wait, which reports as `"gpio"` like the module did.
 The deck writes only under the sysfs root and only the files `export`,
 `unexport`, `gpioN/direction` and `gpioN/value`. Pin numbers are checked to
 be non-negative and below the chip's `ngpio`; with `GLOBAL` they are written
-as given and the kernel validates them. Values read back are checked to be
-`0` or `1`.
+as given and the kernel validates them. Attributes are read exactly as the
+kernel writes them: `base` and `ngpio` are at most nine digits without leading
+zeros, a value is `0` or `1`, each with at most one newline after it.
 
 ## Testing and validation
 
 `src/gpiosysfs_test.j` drives every call against a mock tree under the temp
 directory: Pi 4 numbering from base 512, the base-0 layout of older kernels,
 the Pi 5 chip list, ambiguous and missing chips, malformed chip attributes,
-the udev wait and its timeout, re-setup without re-export. The suites run on
-`jennifer` and `jennifer-tiny`. The deck carries the module's tests over
-unchanged; it has not been run on hardware since it moved.
+the udev wait and its timeout, re-setup without re-export, a failed setup's
+unexport. The suites run on `jennifer` and `jennifer-tiny`. The deck has not
+been run on hardware since it moved from the module.
 
 ## Known limitations and open questions
 
@@ -63,4 +67,4 @@ unchanged; it has not been run on hardware since it moved.
 Floor 0.29.0 for both binaries, for the declared return types of the exported
 functions (`func f(...) as T`); the module itself needs nothing past 0.28.0,
 the last release that bundled it.
-Only `fs`, `os`, `convert`, `strings` and `time` are used.
+Only `fs`, `os`, `convert`, `regex`, `strings` and `time` are used.
